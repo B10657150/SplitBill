@@ -24,7 +24,7 @@ builder.Services.AddHttpClient<IExchangeRateProvider, CurrencyApiRateProvider>(c
 });
 builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
-
+builder.Services.AddScoped<IBalanceService, BalanceService>();
 
 
 var app = builder.Build();

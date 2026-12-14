@@ -38,6 +38,20 @@ public class ExpenseRepository : IExpenseRepository
            .Include(e => e.Shares).ThenInclude(s => s.Member)
            .FirstOrDefaultAsync(e => e.Id == expenseId && e.GroupId == groupId);
 
+    public Task<Dictionary<int, decimal>> GetPaidTotalsAsync(int groupId) =>
+        _db.Expenses
+           .Where(e => e.GroupId == groupId)
+           .GroupBy(e => e.PaidByMemberId)
+           .Select(g => new { MemberId = g.Key, Total = g.Sum(e => e.Amount) })
+           .ToDictionaryAsync(x => x.MemberId, x => x.Total);
+
+    public Task<Dictionary<int, decimal>> GetOwedTotalsAsync(int groupId) =>
+        _db.ExpenseShares
+           .Where(s => s.Expense.GroupId == groupId)
+           .GroupBy(s => s.MemberId)
+           .Select(g => new { MemberId = g.Key, Total = g.Sum(s => s.ShareAmount) })
+           .ToDictionaryAsync(x => x.MemberId, x => x.Total);
+
     public void Add(Expense expense) => _db.Expenses.Add(expense);
 
     public void Remove(Expense expense) => _db.Expenses.Remove(expense);
