@@ -27,15 +27,8 @@ public class SplitBillApi
         return (await response.Content.ReadFromJsonAsync<GroupResponse>())!;
     }
 
-    public async Task<GroupResponse?> GetGroupAsync(int groupId)
-    {
-        var response = await _http.GetAsync($"api/groups/{groupId}");
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
-
-        await EnsureSuccessAsync(response);
-        return await response.Content.ReadFromJsonAsync<GroupResponse>();
-    }
+    public Task<GroupResponse?> GetGroupAsync(int groupId) =>
+        GetOrNullAsync<GroupResponse>($"api/groups/{groupId}");
 
     public async Task<MemberResponse> AddMemberAsync(int groupId, string name)
     {
@@ -69,6 +62,23 @@ public class SplitBillApi
         var response = await _http.PostAsJsonAsync($"api/groups/{groupId}/expenses", request);
         await EnsureSuccessAsync(response);
         return (await response.Content.ReadFromJsonAsync<ExpenseResponse>())!;
+    }
+
+    public Task<GroupBalanceResponse?> GetBalancesAsync(int groupId) =>
+    GetOrNullAsync<GroupBalanceResponse>($"api/groups/{groupId}/balances");
+
+    public Task<SettlementResponse?> GetSettlementsAsync(int groupId) =>
+        GetOrNullAsync<SettlementResponse>($"api/groups/{groupId}/settlements");
+
+    /// <summary>GET 一筆資料；404 回傳 null，其他錯誤拋出 ApiException</summary>
+    private async Task<T?> GetOrNullAsync<T>(string url)
+    {
+        var response = await _http.GetAsync(url);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return default;
+
+        await EnsureSuccessAsync(response);
+        return await response.Content.ReadFromJsonAsync<T>();
     }
 
     /// <summary>API 回傳錯誤時，把 ProblemDetails 轉成看得懂的訊息</summary>

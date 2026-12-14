@@ -1,0 +1,153 @@
+@page "/groups/{GroupId:int}/settlement"
+@inject SplitBillApi Api
+@inject IJSRuntime JS
+
+<PageTitle>結算</PageTitle>
+
+<a href="groups/@GroupId" class="btn btn-link px-0 mb-2">← 返回群組</a>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (notFound)
+{
+    <div class="alert alert-warning">找不到這個群組</div>
+}
+else if (group is null || balances is null || settlement is null)
+{
+    <p class="text-muted">計算中…</p>
+}
+else
+{
+    <h1 class="h3 mb-1">@group.Name 結算</h1>
+    <p class="text-muted mb-4">總支出 NT$ @balances.TotalSpent.ToString("N0")</p>
+
+    <section class="mb-4">
+        <h2 class="h5">轉帳建議</h2>
+
+        @if (settlement.Transfers.Count == 0)
+        {
+            <div class="alert alert-success">大家都已經結清了 🎉</div>
+        }
+        else
+        {
+            <ul class="list-group mb-2">
+                @foreach (var transfer in settlement.Transfers)
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>
+                            <strong>@transfer.FromMemberName</strong>
+                            →
+                            <strong>@transfer.ToMemberName</strong>
+                        </span>
+                        <span class="fw-bold text-nowrap ms-2">NT$ @transfer.Amount.ToString("N0")</span>
+                    </li>
+                }
+            </ul>
+
+            <button class="btn btn-outline-secondary w-100" @onclick="CopyAsync">
+                @(copied ? "已複製 ✓" : "複製結算結果")
+            </button>
+
+            @if (copyError is not null)
+            {
+                <p class="small text-danger mt-2">@copyError</p>
+            }
+        }
+    </section>
+
+    <section>
+        <h2 class="h5">每個人的收支</h2>
+        <ul class="list-group">
+            @foreach (var balance in balances.Balances)
+            {
+                <li class="list-group-item">
+                    <div class="d-flex justify-content-between">
+                        <span>@balance.MemberName</span>
+                        <span class="fw-bold text-nowrap ms-2 @NetClass(balance.Net)">@NetText(balance.Net)</span>
+                    </div>
+                    <div class="small text-muted">
+                        付出 NT$ @balance.Paid.ToString("N0")・應分攤 NT$ @balance.Owed.ToString("N0")
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter] public int GroupId { get; set; }
+
+    private GroupResponse? group;
+    private GroupBalanceResponse? balances;
+    private SettlementResponse? settlement;
+    private bool notFound;
+    private string? errorMessage;
+    private bool copied;
+    private string? copyError;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            // 三個請求互不相關，同時發出比一個一個等更快
+            var groupTask = Api.GetGroupAsync(GroupId);
+            var balancesTask = Api.GetBalancesAsync(GroupId);
+            var settlementTask = Api.GetSettlementsAsync(GroupId);
+
+            await Task.WhenAll(groupTask, balancesTask, settlementTask);
+
+            group = groupTask.Result;
+            balances = balancesTask.Result;
+            settlement = settlementTask.Result;
+
+            notFound = group is null;
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "無法連線到伺服器，請確認 API 有在執行";
+        }
+        catch (ApiException ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private static string NetText(decimal net) => net switch
+    {
+        > 0 => $"應收 NT$ {net:N0}",
+        < 0 => $"應付 NT$ {-net:N0}",
+        _ => "已結清"
+    };
+
+    private static string NetClass(decimal net) => net switch
+    {
+        > 0 => "text-success",
+        < 0 => "text-danger",
+        _ => "text-muted"
+    };
+
+    private async Task CopyAsync()
+    {
+        var lines = new List<string>
+        {
+            $"【{group!.Name}】結算",
+            $"總支出 NT$ {balances!.TotalSpent:N0}",
+            ""
+        };
+        lines.AddRange(settlement!.Transfers.Select(t =>
+            $"{t.FromMemberName} → {t.ToMemberName}：NT$ {t.Amount:N0}"));
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", string.Join("\n", lines));
+            copied = true;
+            copyError = null;
+        }
+        catch (JSException)
+        {
+            copyError = "無法複製，瀏覽器可能不允許存取剪貼簿";
+        }
+    }
+}

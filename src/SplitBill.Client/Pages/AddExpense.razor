@@ -26,7 +26,7 @@ else
     <form @onsubmit="SubmitAsync">
         <div class="mb-3">
             <label class="form-label">項目</label>
-            <input class="form-control" maxlength="200" placeholder="例如：海雲台烤肉" @bind="description" />
+            <input class="form-control" maxlength="200" placeholder="   " @bind="description" />
         </div>
 
         <div class="row g-2 mb-3">
@@ -136,9 +136,6 @@ else
         new("TWD", "台幣 TWD"),
         new("KRW", "韓元 KRW"),
         new("JPY", "日圓 JPY"),
-        new("USD", "美元 USD"),
-        new("EUR", "歐元 EUR"),
-        new("HKD", "港幣 HKD"),
         new("THB", "泰銖 THB")
     };
 
