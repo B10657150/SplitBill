@@ -1,6 +1,6 @@
 {
-  "name": "SplitBill.Client",
-  "short_name": "SplitBill.Client",
+  "name": "分帳",
+  "short_name": "分帳",
   "id": "./",
   "start_url": "./",
   "display": "standalone",

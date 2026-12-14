@@ -1,0 +1,193 @@
+@page "/groups/{GroupId:int}"
+@inject SplitBillApi Api
+@inject IJSRuntime JS
+
+<PageTitle>@(group?.Name ?? "群組")</PageTitle>
+
+<a href="" class="btn btn-link px-0 mb-2">← 所有群組</a>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (notFound)
+{
+    <div class="alert alert-warning">找不到這個群組</div>
+}
+else if (group is null)
+{
+    <p class="text-muted">載入中…</p>
+}
+else
+{
+    <h1 class="h3 mb-3">@group.Name</h1>
+
+    <div class="d-flex gap-2 mb-4">
+        <a class="btn btn-primary flex-fill" href="groups/@GroupId/expenses/new">＋ 新增支出</a>
+        <a class="btn btn-outline-primary flex-fill" href="groups/@GroupId/settlement">結算</a>
+    </div>
+
+    <section class="mb-4">
+        <h2 class="h5">成員（@group.Members.Count）</h2>
+
+        <form class="d-flex gap-2 mb-2" @onsubmit="AddMemberAsync">
+            <input class="form-control" placeholder="新增成員" maxlength="50" @bind="newMemberName" />
+            <button class="btn btn-outline-secondary text-nowrap" type="submit" disabled="@isBusy">新增</button>
+        </form>
+
+        @if (group.Members.Count == 0)
+        {
+            <p class="text-muted">還沒有成員，先新增一位吧。</p>
+        }
+        else
+        {
+            <ul class="list-group">
+                @foreach (var member in group.Members)
+                {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>@member.Name</span>
+                        <button class="btn btn-sm btn-outline-danger"
+                                disabled="@isBusy"
+                                @onclick="() => DeleteMemberAsync(member)">
+                            刪除
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section>
+        <h2 class="h5">支出（@expenses.Count）</h2>
+
+        @if (expenses.Count == 0)
+        {
+            <p class="text-muted">還沒有支出紀錄。</p>
+        }
+        else
+        {
+            <div class="list-group">
+                @foreach (var expense in expenses)
+                {
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <strong>@expense.Description</strong>
+                            <strong class="text-nowrap ms-2">NT$ @expense.Amount.ToString("N0")</strong>
+                        </div>
+
+                        <div class="small text-muted d-flex justify-content-between">
+                            <span>@expense.PaidBy.Name 付款・@expense.SpentAt.ToLocalTime().ToString("MM/dd HH:mm")</span>
+                            @if (expense.Currency != "TWD")
+                            {
+                                <span class="text-nowrap ms-2">@expense.OriginalAmount.ToString("#,0.##") @expense.Currency</span>
+                            }
+                        </div>
+
+                        <div class="small mt-1">
+                            分攤：@string.Join("、", expense.Shares.Select(s => $"{s.MemberName} {s.ShareAmount:N0}"))
+                        </div>
+
+                        <button class="btn btn-sm btn-link text-danger px-0"
+                                disabled="@isBusy"
+                                @onclick="() => DeleteExpenseAsync(expense)">
+                            刪除
+                        </button>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public int GroupId { get; set; }
+
+    private GroupResponse? group;
+    private List<ExpenseResponse> expenses = new();
+    private bool notFound;
+    private string newMemberName = string.Empty;
+    private string? errorMessage;
+    private bool isBusy;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            group = await Api.GetGroupAsync(GroupId);
+            if (group is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            expenses = await Api.GetExpensesAsync(GroupId);
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "無法連線到伺服器，請確認 API 有在執行";
+        }
+        catch (ApiException ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task AddMemberAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newMemberName))
+        {
+            errorMessage = "請輸入成員名稱";
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            await Api.AddMemberAsync(GroupId, newMemberName);
+            newMemberName = string.Empty;
+        });
+    }
+
+    private async Task DeleteMemberAsync(MemberResponse member)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"確定要刪除「{member.Name}」嗎？"))
+            return;
+
+        await RunAsync(() => Api.DeleteMemberAsync(GroupId, member.Id));
+    }
+
+    private async Task DeleteExpenseAsync(ExpenseResponse expense)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"確定要刪除「{expense.Description}」嗎？"))
+            return;
+
+        await RunAsync(() => Api.DeleteExpenseAsync(GroupId, expense.Id));
+    }
+
+    /// <summary>執行修改資料的動作：期間停用按鈕，成功後重新載入，失敗則顯示錯誤訊息</summary>
+    private async Task RunAsync(Func<Task> action)
+    {
+        isBusy = true;
+        errorMessage = null;
+
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "無法連線到伺服器，請確認 API 有在執行";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+}

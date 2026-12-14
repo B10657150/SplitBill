@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using SplitBill.Shared.Dtos;
+using System.Net;
 
 namespace SplitBill.Client.Services;
 
@@ -24,6 +25,43 @@ public class SplitBillApi
         var response = await _http.PostAsJsonAsync("api/groups", new CreateGroupRequest(name));
         await EnsureSuccessAsync(response);
         return (await response.Content.ReadFromJsonAsync<GroupResponse>())!;
+    }
+
+    public async Task<GroupResponse?> GetGroupAsync(int groupId)
+    {
+        var response = await _http.GetAsync($"api/groups/{groupId}");
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return null;
+
+        await EnsureSuccessAsync(response);
+        return await response.Content.ReadFromJsonAsync<GroupResponse>();
+    }
+
+    public async Task<MemberResponse> AddMemberAsync(int groupId, string name)
+    {
+        var response = await _http.PostAsJsonAsync(
+            $"api/groups/{groupId}/members", new CreateMemberRequest(name));
+        await EnsureSuccessAsync(response);
+        return (await response.Content.ReadFromJsonAsync<MemberResponse>())!;
+    }
+
+    public async Task DeleteMemberAsync(int groupId, int memberId)
+    {
+        var response = await _http.DeleteAsync($"api/groups/{groupId}/members/{memberId}");
+        await EnsureSuccessAsync(response);
+    }
+
+    public async Task<List<ExpenseResponse>> GetExpensesAsync(int groupId)
+    {
+        var response = await _http.GetAsync($"api/groups/{groupId}/expenses");
+        await EnsureSuccessAsync(response);
+        return await response.Content.ReadFromJsonAsync<List<ExpenseResponse>>() ?? new();
+    }
+
+    public async Task DeleteExpenseAsync(int groupId, int expenseId)
+    {
+        var response = await _http.DeleteAsync($"api/groups/{groupId}/expenses/{expenseId}");
+        await EnsureSuccessAsync(response);
     }
 
     /// <summary>API 回傳錯誤時，把 ProblemDetails 轉成看得懂的訊息</summary>
