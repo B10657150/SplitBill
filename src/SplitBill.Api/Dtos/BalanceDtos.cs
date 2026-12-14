@@ -11,3 +11,14 @@ public record GroupBalanceResponse(
     int GroupId,
     decimal TotalSpent,
     IReadOnlyList<MemberBalanceResponse> Balances);
+
+public record TransferResponse(
+    int FromMemberId,
+    string FromMemberName,
+    int ToMemberId,
+    string ToMemberName,
+    decimal Amount);
+
+public record SettlementResponse(
+    int GroupId,
+    IReadOnlyList<TransferResponse> Transfers);
