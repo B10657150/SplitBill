@@ -37,9 +37,9 @@ public class ExpenseService : IExpenseService
     }
 
     public async Task<Result<ExpenseResponse>> CreateAsync(
-        int groupId, CreateExpenseRequest request, CancellationToken ct = default)
+    int groupId, CreateExpenseRequest request, CancellationToken ct = default)
     {
-        // 1. 檢查群組和成員
+        // 1. 檢查群組和付款人
         if (!await _repository.GroupExistsAsync(groupId))
             return Result<ExpenseResponse>.NotFound("找不到群組");
 
@@ -50,20 +50,62 @@ public class ExpenseService : IExpenseService
         if (!memberIds.Contains(paidById))
             return Result<ExpenseResponse>.Validation("付款人不是這個群組的成員");
 
-        // 沒指定分攤成員 → 全員分攤；有指定 → 去除重複並排序
-        var participantIds = request.ParticipantMemberIds is { Count: > 0 }
-            ? request.ParticipantMemberIds.Distinct().OrderBy(id => id).ToList()
-            : memberIds.OrderBy(id => id).ToList();
+        // 2. 決定每個人的分攤比例
+        var hasParticipants = request.ParticipantMemberIds is { Count: > 0 };
+        var hasCustomShares = request.CustomShares is { Count: > 0 };
 
-        if (participantIds.Count == 0)
+        if (hasParticipants && hasCustomShares)
+            return Result<ExpenseResponse>.Validation("participantMemberIds 和 customShares 只能擇一填寫");
+
+        List<(int MemberId, decimal Weight)> allocations;
+
+        if (hasCustomShares)
+        {
+            var customShares = request.CustomShares!;
+
+            var duplicateIds = customShares
+                .GroupBy(s => s.MemberId!.Value)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+            if (duplicateIds.Count > 0)
+                return Result<ExpenseResponse>.Validation(
+                    $"分攤成員重複：{string.Join(", ", duplicateIds)}");
+
+            var customTotal = customShares.Sum(s => s.Amount);
+            if (customTotal != request.OriginalAmount)
+                return Result<ExpenseResponse>.Validation(
+                    $"分攤金額合計 {customTotal} 與總金額 {request.OriginalAmount} 不符");
+
+            allocations = customShares
+                .Select(s => (s.MemberId!.Value, s.Amount))
+                .OrderBy(a => a.Item1)
+                .ToList();
+        }
+        else
+        {
+            var participantIds = hasParticipants
+                ? request.ParticipantMemberIds!.Distinct()
+                : memberIds;
+
+            allocations = participantIds
+                .OrderBy(id => id)
+                .Select(id => (id, 1m))
+                .ToList();
+        }
+
+        if (allocations.Count == 0)
             return Result<ExpenseResponse>.Validation("群組內還沒有成員");
 
-        var invalidIds = participantIds.Where(id => !memberIds.Contains(id)).ToList();
+        var invalidIds = allocations
+            .Select(a => a.MemberId)
+            .Where(id => !memberIds.Contains(id))
+            .ToList();
         if (invalidIds.Count > 0)
             return Result<ExpenseResponse>.Validation(
                 $"以下成員不屬於這個群組：{string.Join(", ", invalidIds)}");
 
-        // 2. 用消費時間的台灣日期查匯率
+        // 3. 用消費時間的台灣日期查匯率
         var spentAt = request.SpentAt!.Value;
         var rateDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(spentAt, TaipeiTimeZone).DateTime);
         var currency = request.Currency.Trim().ToUpperInvariant();
@@ -73,15 +115,17 @@ public class ExpenseService : IExpenseService
             return Result<ExpenseResponse>.Unavailable(
                 $"無法取得 {currency} 在 {rateDate:yyyy-MM-dd} 的匯率，請確認幣別是否正確，或稍後再試");
 
-        // 3. 換算成台幣
+        // 4. 換算成台幣
         var amountTwd = CurrencyConverter.ToTwd(request.OriginalAmount, quote.Rate);
         if (amountTwd <= 0)
             return Result<ExpenseResponse>.Validation("換算成台幣後不到 1 元，無法分攤");
 
-        // 4. 平均分攤
-        var shareAmounts = EqualSplitter.Split(amountTwd, participantIds.Count);
+        // 5. 依比例分攤台幣（平均分攤時比例都是 1）
+        var shareAmounts = ProportionalSplitter.Split(
+            amountTwd,
+            allocations.Select(a => a.Weight).ToList());
 
-        // 5. 建立支出
+        // 6. 建立支出
         var expense = new Expense
         {
             GroupId = groupId,
@@ -93,10 +137,10 @@ public class ExpenseService : IExpenseService
             Amount = amountTwd,
             PaidByMemberId = paidById,
             SpentAt = spentAt.UtcDateTime,
-            Shares = participantIds
-                .Select((memberId, i) => new ExpenseShare
+            Shares = allocations
+                .Select((a, i) => new ExpenseShare
                 {
-                    MemberId = memberId,
+                    MemberId = a.MemberId,
                     ShareAmount = shareAmounts[i]
                 })
                 .ToList()

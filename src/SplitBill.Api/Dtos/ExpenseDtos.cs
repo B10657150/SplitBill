@@ -1,6 +1,23 @@
 using System.ComponentModel.DataAnnotations;
 
 namespace SplitBill.Api.Dtos;
+public record ExpenseShareResponse(int MemberId, string MemberName, decimal ShareAmount);
+
+public record ExpenseResponse(
+    int Id,
+    string Description,
+    string Currency,
+    decimal OriginalAmount,
+    decimal ExchangeRate,
+    DateOnly RateDate,
+    decimal Amount,
+    MemberResponse PaidBy,
+    DateTime SpentAt,
+    IReadOnlyList<ExpenseShareResponse> Shares);
+
+public record CustomShareInput(
+    [Required] int? MemberId,
+    [Range(typeof(decimal), "0.01", "100000000")] decimal Amount);
 
 public record CreateExpenseRequest(
     [Required, StringLength(200)]
@@ -18,18 +35,6 @@ public record CreateExpenseRequest(
     [Required]
     DateTimeOffset? SpentAt,
 
-    List<int>? ParticipantMemberIds);
+    List<int>? ParticipantMemberIds,
 
-public record ExpenseShareResponse(int MemberId, string MemberName, decimal ShareAmount);
-
-public record ExpenseResponse(
-    int Id,
-    string Description,
-    string Currency,
-    decimal OriginalAmount,
-    decimal ExchangeRate,
-    DateOnly RateDate,
-    decimal Amount,
-    MemberResponse PaidBy,
-    DateTime SpentAt,
-    IReadOnlyList<ExpenseShareResponse> Shares);
+    List<CustomShareInput>? CustomShares);
