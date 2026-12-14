@@ -43,15 +43,7 @@ public class GroupService : IGroupService
         return ToResponse(group);
     }
 
-    public async Task<bool> DeleteAsync(int id)
-    {
-        var group = await _repository.GetByIdAsync(id);
-        if (group is null) return false;
-
-        _repository.Remove(group);
-        await _repository.SaveChangesAsync();
-        return true;
-    }
+    public Task<bool> DeleteAsync(int id) => _repository.DeleteWithAllDataAsync(id);
 
     private static GroupResponse ToResponse(Group group) =>
         new(group.Id,

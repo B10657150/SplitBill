@@ -9,4 +9,5 @@ public interface IGroupRepository
     void Add(Group group);
     void Remove(Group group);
     Task SaveChangesAsync();
+    Task<bool> DeleteWithAllDataAsync(int id);
 }

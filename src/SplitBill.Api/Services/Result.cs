@@ -2,8 +2,10 @@ namespace SplitBill.Api.Services;
 
 public enum ErrorType
 {
-    NotFound,
-    Conflict
+    NotFound,      // 404
+    Conflict,      // 409
+    Validation,    // 400：資料不合理，例如付款人不在群組裡
+    Unavailable    // 503：外部服務暫時無法使用，例如查不到匯率
 }
 
 public class Result<T>
@@ -23,4 +25,6 @@ public class Result<T>
     public static Result<T> Success(T value) => new(value, null, null);
     public static Result<T> NotFound(string message) => new(default, ErrorType.NotFound, message);
     public static Result<T> Conflict(string message) => new(default, ErrorType.Conflict, message);
+    public static Result<T> Validation(string message) => new(default, ErrorType.Validation, message);
+    public static Result<T> Unavailable(string message) => new(default, ErrorType.Unavailable, message);
 }

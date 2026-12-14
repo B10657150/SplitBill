@@ -6,7 +6,7 @@ namespace SplitBill.Api.Controllers;
 
 [ApiController]
 [Route("api/groups/{groupId:int}/members")]
-public class MembersController : ControllerBase
+public class MembersController : ApiControllerBase
 {
     private readonly IMemberService _service;
 
@@ -48,11 +48,4 @@ public class MembersController : ControllerBase
         var result = await _service.UpdateAsync(groupId, memberId, request);
         return result.IsSuccess ? Ok(result.Value) : ToProblem(result.Error, result.Message);
     }
-
-    private ObjectResult ToProblem(ErrorType? error, string? message) =>
-        Problem(
-            detail: message,
-            statusCode: error == ErrorType.NotFound
-                ? StatusCodes.Status404NotFound
-                : StatusCodes.Status409Conflict);
 }

@@ -37,16 +37,32 @@ namespace SplitBill.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<decimal>("ExchangeRate")
+                        .HasPrecision(18, 9)
+                        .HasColumnType("numeric(18,9)");
+
                     b.Property<int>("GroupId")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("OriginalAmount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
                     b.Property<int>("PaidByMemberId")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly>("RateDate")
+                        .HasColumnType("date");
 
                     b.Property<DateTime>("SpentAt")
                         .HasColumnType("timestamp with time zone");

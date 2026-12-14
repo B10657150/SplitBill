@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SplitBill.Api.Data;
 using SplitBill.Api.Repositories;
 using SplitBill.Api.Services;
+using SplitBill.Api.Services.ExchangeRates;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,15 @@ builder.Services.AddScoped<IGroupRepository, GroupRepository>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IMemberRepository, MemberRepository>();
 builder.Services.AddScoped<IMemberService, MemberService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<IExchangeRateProvider, CurrencyApiRateProvider>(client =>
+{
+    client.BaseAddress = new Uri("https://cdn.jsdelivr.net/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
+builder.Services.AddScoped<IExpenseService, ExpenseService>();
+
 
 
 var app = builder.Build();

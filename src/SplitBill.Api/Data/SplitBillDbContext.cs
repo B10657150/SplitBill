@@ -40,6 +40,9 @@ public class SplitBillDbContext : DbContext
              .WithMany()
              .HasForeignKey(x => x.PaidByMemberId)
              .OnDelete(DeleteBehavior.Restrict);                    // 有付款紀錄的成員不能刪
+            e.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+            e.Property(x => x.OriginalAmount).HasPrecision(14, 2);
+            e.Property(x => x.ExchangeRate).HasPrecision(18, 9);
         });
 
         modelBuilder.Entity<ExpenseShare>(e =>

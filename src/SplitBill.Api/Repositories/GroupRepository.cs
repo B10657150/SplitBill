@@ -30,4 +30,16 @@ public class GroupRepository : IGroupRepository
     public void Remove(Group group) => _db.Groups.Remove(group);
 
     public Task SaveChangesAsync() => _db.SaveChangesAsync();
+    public async Task<bool> DeleteWithAllDataAsync(int id)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
+        await _db.ExpenseShares.Where(s => s.Expense.GroupId == id).ExecuteDeleteAsync();
+        await _db.Expenses.Where(e => e.GroupId == id).ExecuteDeleteAsync();
+        var deleted = await _db.Groups.Where(g => g.Id == id).ExecuteDeleteAsync();
+
+        await transaction.CommitAsync();
+        return deleted > 0;
+    }
+
 }
