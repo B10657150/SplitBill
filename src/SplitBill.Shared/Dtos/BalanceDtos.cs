@@ -1,4 +1,4 @@
-namespace SplitBill.Api.Dtos;
+namespace SplitBill.Shared.Dtos;
 
 public record MemberBalanceResponse(
     int MemberId,

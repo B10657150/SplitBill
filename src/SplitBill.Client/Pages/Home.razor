@@ -1,0 +1,91 @@
+﻿@page "/"
+@inject SplitBillApi Api
+
+<PageTitle>分帳</PageTitle>
+
+<h1 class="h3 mb-3">我的群組</h1>
+
+<form class="d-flex gap-2 mb-4" @onsubmit="CreateGroupAsync">
+    <input class="form-control"
+           placeholder="新群組名稱，例如：釜山跨年"
+           maxlength="100"
+           @bind="newGroupName" />
+    <button class="btn btn-primary text-nowrap" type="submit" disabled="@isSaving">
+        建立
+    </button>
+</form>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (groups is null)
+{
+    <p class="text-muted">載入中…</p>
+}
+else if (groups.Count == 0)
+{
+    <p class="text-muted">還沒有群組，先建立一個吧。</p>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var group in groups)
+        {
+            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+               href="groups/@group.Id">
+                <span>@group.Name</span>
+                <span class="badge bg-secondary rounded-pill">@group.Members.Count 人</span>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private List<GroupResponse>? groups;
+    private string newGroupName = string.Empty;
+    private string? errorMessage;
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            groups = await Api.GetGroupsAsync();
+            errorMessage = null;
+        }
+        catch (HttpRequestException)
+        {
+            groups = new();
+            errorMessage = "無法連線到伺服器，請確認 API 有在執行";
+        }
+    }
+
+    private async Task CreateGroupAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newGroupName))
+        {
+            errorMessage = "請輸入群組名稱";
+            return;
+        }
+
+        isSaving = true;
+        try
+        {
+            await Api.CreateGroupAsync(newGroupName);
+            newGroupName = string.Empty;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

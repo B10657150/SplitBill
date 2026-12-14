@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/SplitBill.Api/SplitBill.Api.csproj" />
+    <Project Path="src/SplitBill.Client/SplitBill.Client.csproj" />
+    <Project Path="src/SplitBill.Shared/SplitBill.Shared.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SplitBill.Tests/SplitBill.Tests.csproj" />

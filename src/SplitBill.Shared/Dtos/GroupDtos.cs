@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace SplitBill.Api.Dtos;
+namespace SplitBill.Shared.Dtos;
 
 public record CreateGroupRequest([Required, StringLength(100)] string Name);
 

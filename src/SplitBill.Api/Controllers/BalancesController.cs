@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using SplitBill.Api.Dtos;
+using SplitBill.Shared.Dtos;
 using SplitBill.Api.Services;
 
 namespace SplitBill.Api.Controllers;

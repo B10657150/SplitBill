@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace SplitBill.Api.Dtos;
+namespace SplitBill.Shared.Dtos;
 public record ExpenseShareResponse(int MemberId, string MemberName, decimal ShareAmount);
 
 public record ExpenseResponse(

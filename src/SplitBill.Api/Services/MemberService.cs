@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using SplitBill.Api.Dtos;
+using SplitBill.Shared.Dtos;
 using SplitBill.Api.Entities;
 using SplitBill.Api.Repositories;
 

@@ -1,4 +1,4 @@
-using SplitBill.Api.Dtos;
+using SplitBill.Shared.Dtos;
 using SplitBill.Api.Repositories;
 
 namespace SplitBill.Api.Services;
