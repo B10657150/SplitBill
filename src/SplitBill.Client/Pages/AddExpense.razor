@@ -1,0 +1,261 @@
+@page "/groups/{GroupId:int}/expenses/new"
+@inject SplitBillApi Api
+@inject NavigationManager Nav
+
+<PageTitle>新增支出</PageTitle>
+
+<a href="groups/@GroupId" class="btn btn-link px-0 mb-2">← 返回群組</a>
+<h1 class="h3 mb-3">新增支出</h1>
+
+@if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else if (members is null)
+{
+    <p class="text-muted">載入中…</p>
+}
+else if (members.Count == 0)
+{
+    <div class="alert alert-warning">
+        群組還沒有成員，請先<a href="groups/@GroupId">新增成員</a>。
+    </div>
+}
+else
+{
+    <form @onsubmit="SubmitAsync">
+        <div class="mb-3">
+            <label class="form-label">項目</label>
+            <input class="form-control" maxlength="200" placeholder="例如：海雲台烤肉" @bind="description" />
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-7">
+                <label class="form-label">金額</label>
+                <input class="form-control" type="number" inputmode="decimal" step="any" min="0"
+                       @bind="amount" @bind:event="oninput" />
+            </div>
+            <div class="col-5">
+                <label class="form-label">幣別</label>
+                <select class="form-select" @bind="currency">
+                    @foreach (var option in Currencies)
+                    {
+                        <option value="@option.Code">@option.Label</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">付款人</label>
+            <select class="form-select" @bind="paidByMemberId">
+                <option value="0">請選擇</option>
+                @foreach (var member in members)
+                {
+                    <option value="@member.Id">@member.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">消費時間</label>
+            <input class="form-control" type="datetime-local" @bind="spentAtLocal" />
+        </div>
+
+        <label class="form-label d-block">分攤方式</label>
+        <div class="btn-group w-100 mb-2" role="group">
+            <button type="button"
+                    class="btn @(isCustom ? "btn-outline-primary" : "btn-primary")"
+                    @onclick="() => isCustom = false">
+                平均分攤
+            </button>
+            <button type="button"
+                    class="btn @(isCustom ? "btn-primary" : "btn-outline-primary")"
+                    @onclick="() => isCustom = true">
+                自訂金額
+            </button>
+        </div>
+
+        @if (!isCustom)
+        {
+            <ul class="list-group mb-2">
+                @foreach (var member in members)
+                {
+                    <li class="list-group-item">
+                        <label class="form-check d-flex align-items-center gap-2 mb-0">
+                            <input class="form-check-input mt-0" type="checkbox"
+                                   checked="@selectedIds.Contains(member.Id)"
+                                   @onchange="e => ToggleParticipant(member.Id, e)" />
+                            <span>@member.Name</span>
+                        </label>
+                    </li>
+                }
+            </ul>
+            <p class="small text-muted">@selectedIds.Count 人分攤@(EqualHint)</p>
+        }
+        else
+        {
+            <ul class="list-group mb-2">
+                @foreach (var member in members)
+                {
+                    <li class="list-group-item d-flex align-items-center gap-2">
+                        <span class="flex-fill">@member.Name</span>
+                        <input class="form-control w-50 text-end" type="number" inputmode="decimal"
+                               step="any" min="0" placeholder="0"
+                               @bind="customAmounts[member.Id]" @bind:event="oninput" />
+                    </li>
+                }
+            </ul>
+            <p class="small @(CustomRemaining == 0 ? "text-success" : "text-danger")">
+                已分配 @CustomTotal.ToString("#,0.##") / @((amount ?? 0).ToString("#,0.##")) @currency
+                @(CustomRemaining == 0 ? "，剛好分完 ✓" : $"，還差 {CustomRemaining:#,0.##}")
+            </p>
+        }
+
+        @if (currency != "TWD")
+        {
+            <p class="small text-muted">外幣會依照消費日期的匯率，自動換算成台幣。</p>
+        }
+
+        @if (errorMessage is not null)
+        {
+            <div class="alert alert-danger">@errorMessage</div>
+        }
+
+        <button class="btn btn-primary w-100" type="submit" disabled="@isSaving">
+            @(isSaving ? "儲存中…" : "儲存")
+        </button>
+    </form>
+}
+
+@code {
+    private record CurrencyOption(string Code, string Label);
+
+    private static readonly CurrencyOption[] Currencies =
+    {
+        new("TWD", "台幣 TWD"),
+        new("KRW", "韓元 KRW"),
+        new("JPY", "日圓 JPY"),
+        new("USD", "美元 USD"),
+        new("EUR", "歐元 EUR"),
+        new("HKD", "港幣 HKD"),
+        new("THB", "泰銖 THB")
+    };
+
+    [Parameter] public int GroupId { get; set; }
+
+    private List<MemberResponse>? members;
+    private string description = string.Empty;
+    private decimal? amount;
+    private string currency = "TWD";
+    private int paidByMemberId;
+    private DateTime spentAtLocal = TrimSeconds(DateTime.Now);
+    private bool isCustom;
+    private HashSet<int> selectedIds = new();
+    private Dictionary<int, decimal?> customAmounts = new();
+    private string? loadError;
+    private string? errorMessage;
+    private bool isSaving;
+
+    private decimal CustomTotal => customAmounts.Values.Sum(v => v ?? 0);
+    private decimal CustomRemaining => (amount ?? 0) - CustomTotal;
+
+    private string EqualHint =>
+        currency == "TWD" && amount > 0 && selectedIds.Count > 0
+            ? $"，每人約 NT$ {Math.Ceiling(amount.Value / selectedIds.Count):N0}"
+            : string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            var group = await Api.GetGroupAsync(GroupId);
+            if (group is null)
+            {
+                loadError = "找不到這個群組";
+                return;
+            }
+
+            members = group.Members.ToList();
+            selectedIds = members.Select(m => m.Id).ToHashSet();
+            customAmounts = members.ToDictionary(m => m.Id, _ => (decimal?)null);
+        }
+        catch (HttpRequestException)
+        {
+            loadError = "無法連線到伺服器，請確認 API 有在執行";
+        }
+    }
+
+    private void ToggleParticipant(int memberId, ChangeEventArgs e)
+    {
+        if ((bool)e.Value!)
+            selectedIds.Add(memberId);
+        else
+            selectedIds.Remove(memberId);
+    }
+
+    private string? Validate()
+    {
+        if (string.IsNullOrWhiteSpace(description)) return "請輸入項目";
+        if (amount is null or <= 0) return "請輸入大於 0 的金額";
+        if (paidByMemberId == 0) return "請選擇付款人";
+        if (!isCustom && selectedIds.Count == 0) return "至少要選一位分攤成員";
+        if (isCustom && CustomRemaining != 0) return "自訂金額的合計要等於總金額";
+        return null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        errorMessage = Validate();
+        if (errorMessage is not null) return;
+
+        // 瀏覽器的本地時間加上時區，後端會再轉成台灣日期查匯率
+        var spentAt = new DateTimeOffset(spentAtLocal, TimeZoneInfo.Local.GetUtcOffset(spentAtLocal));
+
+        List<int>? participantIds = null;
+        List<CustomShareInput>? customShares = null;
+
+        if (isCustom)
+        {
+            customShares = customAmounts
+                .Where(kv => kv.Value > 0)
+                .Select(kv => new CustomShareInput(kv.Key, kv.Value!.Value))
+                .ToList();
+        }
+        else if (selectedIds.Count < members!.Count)
+        {
+            participantIds = selectedIds.ToList();   // 全選時傳 null，代表全員分攤
+        }
+
+        var request = new CreateExpenseRequest(
+            description.Trim(),
+            amount!.Value,
+            currency,
+            paidByMemberId,
+            spentAt,
+            participantIds,
+            customShares);
+
+        isSaving = true;
+        try
+        {
+            await Api.CreateExpenseAsync(GroupId, request);
+            Nav.NavigateTo($"groups/{GroupId}");
+        }
+        catch (ApiException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "無法連線到伺服器，請確認 API 有在執行";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private static DateTime TrimSeconds(DateTime value) =>
+        new(value.Year, value.Month, value.Day, value.Hour, value.Minute, 0, value.Kind);
+}

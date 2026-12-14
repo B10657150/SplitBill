@@ -64,6 +64,13 @@ public class SplitBillApi
         await EnsureSuccessAsync(response);
     }
 
+    public async Task<ExpenseResponse> CreateExpenseAsync(int groupId, CreateExpenseRequest request)
+    {
+        var response = await _http.PostAsJsonAsync($"api/groups/{groupId}/expenses", request);
+        await EnsureSuccessAsync(response);
+        return (await response.Content.ReadFromJsonAsync<ExpenseResponse>())!;
+    }
+
     /// <summary>API 回傳錯誤時，把 ProblemDetails 轉成看得懂的訊息</summary>
     private static async Task EnsureSuccessAsync(HttpResponseMessage response)
     {
