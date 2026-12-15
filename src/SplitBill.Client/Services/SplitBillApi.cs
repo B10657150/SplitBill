@@ -17,8 +17,12 @@ public class SplitBillApi
         _http = http;
     }
 
-    public async Task<List<GroupResponse>> GetGroupsAsync() =>
-        await _http.GetFromJsonAsync<List<GroupResponse>>("api/groups") ?? new();
+    public async Task<List<GroupResponse>> GetGroupsAsync()
+    {
+        var response = await _http.GetAsync("api/groups");
+        await EnsureSuccessAsync(response);
+        return await response.Content.ReadFromJsonAsync<List<GroupResponse>>() ?? new();
+    }
 
     public async Task<GroupResponse> CreateGroupAsync(string name)
     {

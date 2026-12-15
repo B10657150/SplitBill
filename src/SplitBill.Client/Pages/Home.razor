@@ -50,7 +50,7 @@ else
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private async Task LoadAsync()
+        private async Task LoadAsync()
     {
         try
         {
@@ -61,6 +61,11 @@ else
         {
             groups = new();
             errorMessage = "無法連線到伺服器，請確認 API 有在執行";
+        }
+        catch (ApiException ex)
+        {
+            groups = new();
+            errorMessage = ex.Message;
         }
     }
 
