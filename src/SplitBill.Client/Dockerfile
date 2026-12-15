@@ -8,7 +8,7 @@ RUN dotnet restore src/SplitBill.Client/SplitBill.Client.csproj
 
 COPY src/SplitBill.Shared/ src/SplitBill.Shared/
 COPY src/SplitBill.Client/ src/SplitBill.Client/
-RUN dotnet publish src/SplitBill.Client/SplitBill.Client.csproj -c Release -o /app/publish --no-restore
+RUN rm -f /app/publish/wwwroot/appsettings.Production.json*
 
 # ===== 第二階段：用 nginx 提供靜態網頁 =====
 FROM nginx:alpine

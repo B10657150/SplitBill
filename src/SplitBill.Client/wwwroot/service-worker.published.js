@@ -51,5 +51,15 @@ async function onFetch(event) {
         cachedResponse = await cache.match(request);
     }
 
+    // 主機把 /index.html 轉址到 / 時，快取到的回應會帶有「已轉址」標記，
+    // Safari 會拒絕使用，所以複製一份沒有轉址標記的新回應
+    if (cachedResponse && cachedResponse.redirected) {
+        cachedResponse = new Response(await cachedResponse.blob(), {
+            headers: cachedResponse.headers,
+            status: cachedResponse.status,
+            statusText: cachedResponse.statusText
+        });
+    }
+
     return cachedResponse || fetch(event.request);
 }
