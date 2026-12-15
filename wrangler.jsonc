@@ -1,0 +1,9 @@
+{
+  "name": "delicate-night-d3e7",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./publish/client/wwwroot",
+    "html_handling": "none",
+    "not_found_handling": "single-page-application"
+  }
+}
