@@ -53,6 +53,14 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// 在 Docker 等環境中，啟動時自動建立或更新資料表
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<SplitBillDbContext>();
+    db.Database.Migrate();
+}
+
 // ===== Middleware（順序很重要）=====
 app.UseExceptionHandler();   // 第一個：才能攔截到後面所有步驟的錯誤
 

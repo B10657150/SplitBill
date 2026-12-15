@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: splitbill
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-splitbill_dev}
+      POSTGRES_DB: splitbill
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U splitbill -d splitbill"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/SplitBill.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=splitbill;Username=splitbill;Password=${POSTGRES_PASSWORD:-splitbill_dev}"
+      Database__MigrateOnStartup: "true"
+    ports:
+      - "5089:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  client:
+    build:
+      context: .
+      dockerfile: src/SplitBill.Client/Dockerfile
+    ports:
+      - "5066:80"
+    depends_on:
+      - api
+
+volumes:
+  db-data:
