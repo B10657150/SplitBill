@@ -1,6 +1,5 @@
 @page "/groups/{GroupId:int}"
 @inject SplitBillApi Api
-@inject IJSRuntime JS
 
 <PageTitle>@(group?.Name ?? "群組")</PageTitle>
 
@@ -100,6 +99,8 @@ else
     </section>
 }
 
+<ConfirmDialog @ref="confirmDialog" />
+
 @code {
     [Parameter] public int GroupId { get; set; }
 
@@ -150,9 +151,11 @@ else
         });
     }
 
+   private ConfirmDialog confirmDialog = default!;
+
     private async Task DeleteMemberAsync(MemberResponse member)
     {
-        if (!await JS.InvokeAsync<bool>("confirm", $"確定要刪除「{member.Name}」嗎？"))
+        if (!await confirmDialog.ShowAsync($"確定要刪除「{member.Name}」嗎？"))
             return;
 
         await RunAsync(() => Api.DeleteMemberAsync(GroupId, member.Id));
@@ -160,7 +163,7 @@ else
 
     private async Task DeleteExpenseAsync(ExpenseResponse expense)
     {
-        if (!await JS.InvokeAsync<bool>("confirm", $"確定要刪除「{expense.Description}」嗎？"))
+        if (!await confirmDialog.ShowAsync($"確定要刪除「{expense.Description}」嗎？"))
             return;
 
         await RunAsync(() => Api.DeleteExpenseAsync(GroupId, expense.Id));

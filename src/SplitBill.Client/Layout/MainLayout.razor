@@ -1,16 +1,11 @@
 ﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
+
+<header class="app-header">
+    <div class="app-container d-flex align-items-center">
+        <a class="app-title" href="">分帳</a>
     </div>
+</header>
 
-    <main>
-        <div class="top-row px-4">
-            
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
-</div>
+<main class="app-container py-3">
+    @Body
+</main>

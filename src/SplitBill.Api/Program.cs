@@ -28,9 +28,14 @@ builder.Services.AddScoped<IBalanceService, BalanceService>();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Client", policy =>
-        policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
-              .AllowAnyHeader()
-              .AllowAnyMethod());
+    {
+        if (builder.Environment.IsDevelopment())
+            policy.SetIsOriginAllowed(_ => true);   // 開發時允許任何來源，方便用手機測試
+        else
+            policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? []);
+
+        policy.AllowAnyHeader().AllowAnyMethod();
+    });
 });
 
 

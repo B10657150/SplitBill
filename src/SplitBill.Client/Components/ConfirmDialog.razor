@@ -1,0 +1,38 @@
+@if (isOpen)
+{
+    <div class="modal d-block" tabindex="-1" role="dialog" style="background: rgba(0, 0, 0, .4)">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body py-4">@message</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => Close(false)">取消</button>
+                    <button type="button" class="btn btn-danger" @onclick="() => Close(true)">@confirmText</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isOpen;
+    private string message = string.Empty;
+    private string confirmText = "刪除";
+    private TaskCompletionSource<bool>? completion;
+
+    /// <summary>顯示對話框，等使用者按下按鈕後回傳 true（確定）或 false（取消）</summary>
+    public Task<bool> ShowAsync(string message, string confirmText = "刪除")
+    {
+        this.message = message;
+        this.confirmText = confirmText;
+        isOpen = true;
+        completion = new TaskCompletionSource<bool>();
+        StateHasChanged();
+        return completion.Task;
+    }
+
+    private void Close(bool result)
+    {
+        isOpen = false;
+        completion?.TrySetResult(result);
+    }
+}
